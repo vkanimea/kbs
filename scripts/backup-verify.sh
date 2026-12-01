@@ -255,9 +255,9 @@ elif clone_repo "$RAW_REPO" "$WORK/kbs-raw" "kbs-raw"; then
     else
         say "OK    kbs-raw — project memory present"
     fi
-    if ! find "$WORK/kbs-raw/$RAW_PACKS" -name '*.pack' -type f 2>/dev/null | grep -q .; then
-        log "drill | kbs-raw | FAIL: no .pack in $RAW_PACKS/"
-        say "FAIL  kbs-raw — no .pack in $RAW_PACKS/"
+    if ! find "$WORK/kbs-raw/$RAW_PACKS" -name '*.ovpack' -type f 2>/dev/null | grep -q .; then
+        log "drill | kbs-raw | FAIL: no .ovpack in $RAW_PACKS/"
+        say "FAIL  kbs-raw — no .ovpack in $RAW_PACKS/"
         DRILL_FAIL=1
     else
         say "OK    kbs-raw — pack present"
