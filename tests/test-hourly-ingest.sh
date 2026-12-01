@@ -86,6 +86,16 @@ touch "$T/kb/tk/wiki/topics/new.md"
 KBS_PATH="$T" KB_NAME=tk bash "$INGEST" >/dev/null 2>&1
 expect_log "$T" "re-indexed" "rag re-indexes after wiki change"
 
+# KBS_RAG_ENABLED=0 cleanly disables RAG indexing (no invocation, no FAILED log)
+T2=$(new_kb)
+mkdir -p "$T2/scripts"
+printf '#!/bin/bash\nexit 1\n' > "$T2/scripts/rag-index.sh"
+chmod +x "$T2/scripts/rag-index.sh"
+printf 'KBS_RAG_ENABLED=0\n' > "$T2/.env"
+KBS_PATH="$T2" KB_NAME=tk bash "$INGEST" >/dev/null 2>&1
+if grep -q "RAG_INDEX" "$T2/log.md" 2>/dev/null; then FAIL=$((FAIL+1)); echo "  FAIL: RAG_INDEX ran despite KBS_RAG_ENABLED=0"; else PASS=$((PASS+1)); echo "  ok: KBS_RAG_ENABLED=0 skips RAG_INDEX cleanly"; fi
+rm -rf "$T2"
+
 # ── summary ───────────────────────────────────────────────────────────────────
 echo
 echo "test-hourly-ingest: $PASS passed, $FAIL failed"

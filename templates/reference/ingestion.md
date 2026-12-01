@@ -163,7 +163,7 @@ Route extracted content to its outputs:
 After routing:
 - Move processed entries to `INBOX §Processed`
 - Snapshot any modified wiki page to `wiki/snapshots/`
-- Update `wiki/topics/INDEX.md`
+- Update `wiki/topics/INDEX.md` using clickable relative Markdown links (`[topic-slug](topic-slug.md)`), not `[[wikilinks]]`, so Gitea/GitHub web UIs can navigate them directly
 - Append to `log.md`
 
 ---

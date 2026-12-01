@@ -20,6 +20,9 @@
 
 KBS_PATH="${KBS_PATH:-$HOME/kbs}"
 KB_NAME="${KB_NAME:-main}"
+if [ -z "${KBS_RAG_ENABLED:-}" ] && [ -f "$KBS_PATH/.env" ]; then
+    KBS_RAG_ENABLED="$(grep -E '^KBS_RAG_ENABLED=' "$KBS_PATH/.env" 2>/dev/null | tail -1 | cut -d= -f2- | tr -d "\"'")"
+fi
 
 # Portable timeout: GNU `timeout` (Linux), `gtimeout` (Homebrew/coreutils on macOS),
 # or no limit if neither is installed (stock macOS).
@@ -29,8 +32,10 @@ else run_timeout() { local _d="$1"; shift; "$@"; }
 fi
 
 # Rebuild RAG index only when wiki content changed since last success (defined
-# here so the no-files early-exit path can call it).
+# here so the no-files early-exit path can call it). Set KBS_RAG_ENABLED=0 (e.g.
+# when OpenViking replaces Ollama rag.py) to disable cleanly without log churn.
 rag_maybe_rebuild() {
+    [ "${KBS_RAG_ENABLED:-1}" = "0" ] && return 0
     [ -x "$KBS_PATH/scripts/rag-index.sh" ] || return 0
     local latest
     latest=$(find "$KB_DIR/wiki" -name '*.md' -newer "$STAMP" -print -quit 2>/dev/null || true)

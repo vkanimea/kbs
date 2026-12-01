@@ -19,6 +19,9 @@ set -euo pipefail
 KBS_PATH="${KBS_PATH:-$HOME/kbs}"
 KB_NAME="${KBS_KB_NAME:-${KB_NAME:-main}}"
 SYSTEM_REPO="${KBS_SYSTEM_REPO:-}"
+if [ -z "$SYSTEM_REPO" ] && [ -f "$KBS_PATH/.env" ]; then
+  SYSTEM_REPO="$(grep -E '^KBS_SYSTEM_REPO=' "$KBS_PATH/.env" 2>/dev/null | tail -1 | cut -d= -f2- | tr -d "\"'")"
+fi
 LOG="$KBS_PATH/log.md"
 SYNC="$KBS_PATH/scripts/kbs-sync.sh"
 

@@ -1,0 +1,12 @@
+title = "KBS gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Verified false positives (placeholder examples in system scripts)"
+paths = [
+  # scripts/chat-api-adapter.py prints a CLI usage example containing the literal
+  # placeholder `-H 'X-KBS-Token: YOUR_TOKEN'` (no real credential).
+  '''^scripts/chat-api-adapter\.py$''',
+]

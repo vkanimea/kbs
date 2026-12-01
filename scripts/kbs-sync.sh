@@ -38,8 +38,14 @@ TO="${KBS:-$HOME/kbs}"
 #   2. $KBS_SYSTEM_REPO             (env)
 #   3. a sibling checkout of the system repo, discovered by looking for VERSION
 #      plus a scripts/kbs-sync.sh at the usual locations
+# Load simple KEY=VALUE hints from $TO/.env if KBS_SYSTEM_REPO wasn't passed in env
+# (without evaluating shell code or printing secret values).
+if [ -z "${KBS_SYSTEM_REPO:-}" ] && [ -f "$TO/.env" ]; then
+  KBS_SYSTEM_REPO="$(grep -E '^KBS_SYSTEM_REPO=' "$TO/.env" 2>/dev/null | tail -1 | cut -d= -f2- | tr -d "\"'")"
+fi
+
 FROM=""
-for cand in "${KBS_SYSTEM_REPO:-}" "$HOME/kbs-system" "$HOME/kbs" "$(cd "$SCRIPT_DIR/.." && pwd)"; do
+for cand in "${KBS_SYSTEM_REPO:-}" "$HOME/kbs-system" "$HOME/AIC/kbs" "$HOME/kbs" "$(cd "$SCRIPT_DIR/.." && pwd)"; do
   [ -n "$cand" ] || continue
   if [ "$cand" != "$TO" ] && [ -f "$cand/install.sh" ] && [ -f "$cand/VERSION" ]; then
     FROM="$cand"
@@ -85,6 +91,8 @@ SYSTEM_PATHS=(
   templates/CONVENTIONS.md:CONVENTIONS.md
   templates/agents.md:agents.md
   templates/PROMPTS.md:PROMPTS.md
+  .gitleaks.toml
+  .githooks/pre-commit
   CHANGELOG.md
   VERSION
   templates/reference/actions.md:reference/actions.md

@@ -1,0 +1,58 @@
+#!/bin/bash
+# Pre-commit secret scan for KBS repositories (system + kbs-data).
+#
+# Blocks a commit if gitleaks finds a secret in STAGED changes. Config and
+# allowlist rationale live in .gitleaks.toml.
+#
+# One-time setup per clone (hooks are not versioned by git):
+#   ln -sf ../../.githooks/pre-commit .git/hooks/pre-commit
+#   # or:  git config core.hooksPath .githooks
+#
+# One-off bypass (prefer a scoped .gitleaks.toml allowlist for verified FPs):
+#   SKIP_SECRET_SCAN=1 git commit ...
+
+set -u
+
+if [ "${SKIP_SECRET_SCAN:-0}" = "1" ]; then
+  echo "pre-commit: secret scan SKIPPED (SKIP_SECRET_SCAN=1)" >&2
+  exit 0
+fi
+
+GITLEAKS="$(command -v gitleaks 2>/dev/null || true)"
+[ -n "$GITLEAKS" ] || GITLEAKS="$HOME/.local/bin/gitleaks"
+if [ ! -x "$GITLEAKS" ]; then
+  echo "pre-commit: gitleaks not found — install it to ~/.local/bin or put it on PATH." >&2
+  echo "pre-commit: get the static binary from https://github.com/gitleaks/gitleaks/releases" >&2
+  echo "pre-commit: scanning is REQUIRED; commit blocked. (SKIP_SECRET_SCAN=1 to override)" >&2
+  exit 1
+fi
+
+ROOT="$(git rev-parse --show-toplevel)"
+CONFIG="$ROOT/.gitleaks.toml"
+FILES="$(git -C "$ROOT" diff --cached --name-only --diff-filter=ACMR)"
+if [ -z "$FILES" ]; then
+  exit 0
+fi
+
+CFG_ARGS=()
+[ -f "$CONFIG" ] && CFG_ARGS=(--config "$CONFIG")
+
+if "$GITLEAKS" protect --staged "${CFG_ARGS[@]}" --redact --no-banner >/tmp/gitleaks-precommit.$$ 2>&1; then
+  rm -f "/tmp/gitleaks-precommit.$$"
+  exit 0
+fi
+
+echo "" >&2
+echo "==============================================================" >&2
+echo " COMMIT BLOCKED: possible secret in staged changes" >&2
+echo "==============================================================" >&2
+cat "/tmp/gitleaks-precommit.$$" >&2
+rm -f "/tmp/gitleaks-precommit.$$"
+echo "" >&2
+echo "Fix one of these ways:" >&2
+echo "  1. Remove the secret from the staged content (best)." >&2
+echo "  2. Load credentials from .env or vault instead of a literal." >&2
+echo "  3. If it is a VERIFIED false positive, add a path-scoped" >&2
+echo "     allowlist entry in .gitleaks.toml with rationale." >&2
+echo "  4. One-off bypass: SKIP_SECRET_SCAN=1 git commit ..." >&2
+exit 1
