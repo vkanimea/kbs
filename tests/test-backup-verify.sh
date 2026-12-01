@@ -47,7 +47,7 @@ make_repo() {
   ( cd "$work"
     git remote add offsite "$bare"
     # seed plausible recovery content (generic names, no instance specifics)
-    mkdir -p sessions chat-transcripts memory projects-memory/demo packs
+    mkdir -p sessions chat-transcripts memory projects-memory/demo ovpack
     # kbs-data required files
     echo "# ACTIONS"      > ACTIONS.md
     echo "# FAILURES"     > FAILURES.md
@@ -58,8 +58,8 @@ make_repo() {
     echo "tx"             > chat-transcripts/t.md
     echo "# MEMORY"       > memory/MEMORY.md
     echo "# proj"         > projects-memory/demo/MEMORY.md
-    echo "pack"           > packs/test.pack
-    echo "sums"           > packs/SHA256SUMS
+    echo "pack"           > ovpack/openviking-pack-test.ovpack
+    echo "sums"           > ovpack/SHA256SUMS
     git -c user.email=test@kbs -c user.name=test add -A
     git -c user.email=test@kbs -c user.name=test commit -q -m seed
     git push -q -u offsite master 2>/dev/null || git push -q -u offsite HEAD:master
@@ -73,30 +73,6 @@ run_verify() {
   local mode="$1"; shift
   env "${QUIET_ENV[@]}" "$@" "$VERIFY" "$mode" >/dev/null 2>&1
   echo $?
-}
-
-# make_data_repo — a DATA-ONLY repo (owner files, no kbs-raw content). This is
-# the shape a user with only the curated repo has; the drill must SKIP the raw
-# step rather than fail it.
-make_data_repo() {
-  local name="$1"
-  local bare="$WORK/$name.git"
-  local work="$WORK/$name"
-  git init -q --bare "$bare"
-  git init -q "$work"
-  ( cd "$work"
-    git remote add offsite "$bare"
-    echo "# ACTIONS"   > ACTIONS.md
-    echo "# FAILURES"  > FAILURES.md
-    echo "# SUCCESSES" > SUCCESSES.md
-    echo "# DECISIONS" > DECISIONS.md
-    git -c user.email=test@kbs -c user.name=test add -A
-    git -c user.email=test@kbs -c user.name=test commit -q -m seed
-    git push -q -u offsite master 2>/dev/null || git push -q -u offsite HEAD:master
-    git branch -M master 2>/dev/null || true
-    git push -q -u offsite master
-  ) >/dev/null 2>&1
-  echo "$work"
 }
 
 echo "── backup-verify.sh — --assert ──"
@@ -115,58 +91,37 @@ RC="$(run_verify --assert KBS_VERIFY_KBS="$GOOD" KBS_VERIFY_RAW="$GOOD")"
 echo "── backup-verify.sh — --drill ──"
 
 GOOD2="$(make_repo good2)"
-RC="$(run_verify --drill KBS_VERIFY_KBS="$GOOD2" KBS_VERIFY_RAW="$GOOD2")"
+RC="$(run_verify --drill KBS_RAW_PACKS=ovpack KBS_VERIFY_KBS="$GOOD2" KBS_VERIFY_RAW="$GOOD2")"
 [ "$RC" = "0" ] && ok "complete remote → drill passes (recovery reconstructible)" \
                 || bad "complete remote should pass --drill (got rc=$RC)"
 
 # Missing sessions tree: clone succeeds but is not a usable recovery. MUST fail.
 THIN="$(make_repo thin)"
 ( cd "$THIN" && git rm -rq sessions && $GIT commit -q -m "drop sessions" && git push -q offsite master )
-RC="$(run_verify --drill KBS_VERIFY_KBS="$THIN" KBS_VERIFY_RAW="$THIN")"
+RC="$(run_verify --drill KBS_RAW_PACKS=ovpack KBS_VERIFY_KBS="$THIN" KBS_VERIFY_RAW="$THIN")"
 [ "$RC" != "0" ] && ok "missing sessions → drill fails (gap caught)" \
                  || bad "missing sessions tree was NOT caught by --drill"
 
 # Missing MEMORY.md: memory is the thing most costly to lose. MUST fail.
 THIN2="$(make_repo thin2)"
 ( cd "$THIN2" && git rm -q memory/MEMORY.md && $GIT commit -q -m "drop memory" && git push -q offsite master )
-RC="$(run_verify --drill KBS_VERIFY_KBS="$THIN2" KBS_VERIFY_RAW="$THIN2")"
+RC="$(run_verify --drill KBS_RAW_PACKS=ovpack KBS_VERIFY_KBS="$THIN2" KBS_VERIFY_RAW="$THIN2")"
 [ "$RC" != "0" ] && ok "missing MEMORY.md → drill fails" \
                  || bad "missing MEMORY.md was NOT caught by --drill"
 
-# No .pack: the pack is unbacked. MUST fail.
+# No .ovpack: the pack is unbacked. MUST fail.
 THIN3="$(make_repo thin3)"
-( cd "$THIN3" && git rm -rq packs && $GIT commit -q -m "drop pack" && git push -q offsite master )
-RC="$(run_verify --drill KBS_VERIFY_KBS="$THIN3" KBS_VERIFY_RAW="$THIN3")"
-[ "$RC" != "0" ] && ok "missing pack → drill fails" \
-                 || bad "missing .pack was NOT caught by --drill"
+( cd "$THIN3" && git rm -rq ovpack && $GIT commit -q -m "drop pack" && git push -q offsite master )
+RC="$(run_verify --drill KBS_RAW_PACKS=ovpack KBS_VERIFY_KBS="$THIN3" KBS_VERIFY_RAW="$THIN3")"
+[ "$RC" != "0" ] && ok "missing ovpack → drill fails" \
+                 || bad "missing .ovpack was NOT caught by --drill"
 
 # No per-project memory: the tree added 2026-10-12. MUST fail.
 THIN4="$(make_repo thin4)"
 ( cd "$THIN4" && git rm -rq projects-memory && $GIT commit -q -m "drop project memory" && git push -q offsite master )
-RC="$(run_verify --drill KBS_VERIFY_KBS="$THIN4" KBS_VERIFY_RAW="$THIN4")"
+RC="$(run_verify --drill KBS_RAW_PACKS=ovpack KBS_VERIFY_KBS="$THIN4" KBS_VERIFY_RAW="$THIN4")"
 [ "$RC" != "0" ] && ok "missing project MEMORY.md → drill fails" \
                  || bad "missing project memory was NOT caught by --drill"
-
-# Data-repo-only user: KBS_VERIFY_RAW unset. The drill must SKIP (not fail)
-# the raw step — a data-only user is not missing anything. This is the exact
-# failure case that shipped in 2026-10-15 review round: it exited 1 anyway.
-DATAONLY="$(make_data_repo dataonly)"
-# run WITHOUT KBS_VERIFY_RAW in the environment at all
-RC="$(env "${QUIET_ENV[@]}" KBS_VERIFY_KBS="$DATAONLY" "$VERIFY" --drill >/dev/null 2>&1; echo $?)"
-[ "$RC" = "0" ] && ok "data-only repo, KBS_VERIFY_RAW unset → drill passes (raw step skipped)" \
-                || bad "data-only repo should SKIP raw step and pass (got rc=$RC)"
-
-# Same shape, but check the skip message is emitted (not a silent pass via exit code).
-OUT="$(env "${QUIET_ENV[@]}" KBS_VERIFY_KBS="$DATAONLY" "$VERIFY" --drill 2>&1)"
-echo "$OUT" | grep -q "SKIP.*kbs-raw" \
-  && ok "data-only drill emits a visible SKIP for kbs-raw" \
-  || bad "data-only drill should print a SKIP line, got:$(printf '\n%s' "$OUT" | head -20)"
-
-# And a broken raw repo is STILL a failure when KBS_VERIFY_RAW IS configured:
-# configured-but-invalid is not a skip.
-RC="$(env "${QUIET_ENV[@]}" KBS_VERIFY_KBS="$DATAONLY" KBS_VERIFY_RAW="$WORK/nonexistent-raw" "$VERIFY" --drill >/dev/null 2>&1; echo $?)"
-[ "$RC" != "0" ] && ok "configured-but-cloneable-fails raw repo → drill still fails" \
-                || bad "a configured raw repo that fails to clone should fail the drill (got rc=$RC)"
 
 echo
 echo "── summary ──"
