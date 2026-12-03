@@ -15,6 +15,18 @@
   - Formalized new model integration checklist and process in .
   - Added documentation for the model onboarding workflow.
   - Ensured adherence to KBS model-agnostic principles during new model evaluation.
+
+
+## V0.122 - New Model Onboarding Process
+
+  - Formalized new model integration checklist and process in .
+  - Added documentation for the model onboarding workflow.
+  - Ensured adherence to KBS model-agnostic principles during new model evaluation.
+## V0.122 - New Model Onboarding Process
+
+  - Formalized new model integration checklist and process in .
+  - Added documentation for the model onboarding workflow.
+  - Ensured adherence to KBS model-agnostic principles during new model evaluation.
 ## V0.122 - New Model Onboarding Process
 
   - Formalized new model integration checklist and process in .
@@ -239,7 +251,8 @@ Source: evaluation of the Nick Saraev PKB video (LP7bfT4vOlo, 2026-10-19); owner
 
 ## V0.116.5 — Reminder Script Correctness (patch)
 - **scripts/due-actions.sh** — **fix: false "No overdue actions".** The parser grepped for the bare strings `Done: No` / `Due:`, but entries are written with bold markers (`**Done:** No`). The only literal match was the template prose line above `## Open Actions`, so the script reported 1 open action regardless of how many existed — masking every overdue commitment. The parser now (a) matches the bold marker **lines**, (b) reads Done/Due per entry with a proper flush, so a closed entry no longer leaks its due date into the next one, and (c) treats `**Done:** No` as the sole source of truth rather than gating on section headings — ACTIONS.md carries a stale `## Completed Actions` heading with still-open entries beneath it, so heading gating hid real work. `**Due:**` lines with annotations prefer the **last** date on the line, so `awaiting X (re-dated from YYYY-MM-DD)` uses the live deadline rather than the historical one. Verified against a live instance: 1 reported open action → **15**
-- **scripts/health-check.sh** — **fix: shell error `integer expression expected`.** `UNRESOLVED=$(grep -c ... || echo "0")` double-printed the count: `grep -c` already prints `0` *and* exits 1 on no matches, so the fallback appended a second `0` and the variable became `0\n0`, failing the later `[ ... -gt 0 ]` test. The count is now read plainly and coerced to a non-negative integer, and `PENDING` is given the same guard
+- **scripts/health-check.sh** — **fix: shell error `integer expression expected`.** `UNRESOLVED=$(grep -c ... || echo "0")` double-printed the count: `grep -c` already prints `0` *and* exits 1 on no matches, so the fallback appended a second `0` and the variable became `0
+0`, failing the later `[ ... -gt 0 ]` test. The count is now read plainly and coerced to a non-negative integer, and `PENDING` is given the same guard
 
 ## V0.116.4 — Drift Guard in the Close Loop (patch)
 - **scripts/kbs-drift-check.sh** — daily wrapper around `kbs-sync.sh --check`, scheduled by cron. Logs to `log.md` **only when drift is found** (a healthy instance stays quiet), and sends a desktop notification where available. Skips quietly if the system repo or `kbs-sync.sh` is unavailable, so cron never mails spuriously
