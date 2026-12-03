@@ -3,6 +3,11 @@
   - Formalized new model integration checklist and process in .
   - Added documentation for the model onboarding workflow.
   - Ensured adherence to KBS model-agnostic principles during new model evaluation.
+## V0.122 - New Model Onboarding Process
+
+  - Formalized new model integration checklist and process in .
+  - Added documentation for the model onboarding workflow.
+  - Ensured adherence to KBS model-agnostic principles during new model evaluation.
 
 
 ## V0.122 - New Model Onboarding Process
