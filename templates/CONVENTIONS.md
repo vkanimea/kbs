@@ -169,8 +169,26 @@ content or does not exist.
 
 ---
 
+## 9. Atomic Logs & The Brain-Writing Lifecycle
+
+For high-value events (architecture changes, key decisions, project milestones), favor
+**atomic log files** over single-line entries in `ACTIONS.md`.
+
+1. **Path:** `kb/<project>/logs/YYYY-MM-DD-<slug>.md`.
+2. **Backlinks:** Every log must link to a Parent Topic (MOC) at the bottom.
+3. **Snapshots:** Always include an `## Old State` block when changing something.
+4. **Ideas:** Store unactioned ideas as `kb/<project>/wiki/topics/idea-<slug>.md`.
+
+This enables "Digital Brain" style queries: "what have I tried?", "what is the before/after
+of this config?", and "which ideas for this project are still waiting?".
+
+---
+
 ## Changelog
 
+- **V0.130 (2026-12-03)** — §9 added (Atomic Logs, Idea-to-Action lifecycle,
+  MOC linking, state snapshots) from the Ardit Sulce "Digital Brain" implementation.
+  Moves from monolithic ACTIONS.md to dated log files for high-value events.
 - **V0.128 (2026-10-19)** — §8 added (recency/supersession markers, `**Query:**`
   retrieval hooks, atoms, connector freshness) from the Nick Saraev PKB video
   evaluation (LP7bfT4vOlo); BM25-over-vectors validated the existing design,

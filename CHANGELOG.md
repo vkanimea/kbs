@@ -1,4 +1,17 @@
+## V0.122 - New Model Onboarding Process
+
+  - Formalized new model integration checklist and process in .
+  - Added documentation for the model onboarding workflow.
+  - Ensured adherence to KBS model-agnostic principles during new model evaluation.
 # KBS Changelog
+
+## V0.130 — Atomic Brain Writing: ideas/actions split, Topic (MOC) linking, state snapshots
+Adopts patterns from the Ardit Sulce "Digital Brain" methodology (Claude + Obsidian) into the KBS core. Formalizes the transition from a monolithic `ACTIONS.md` log to atomic, query-optimized dated log files for high-value events.
+- **`project:kbs:kbs-atomic-brain-writing` skill.** New procedural skill for real-time librarian duties: creating kebab-case topic slugs, writing atomic action logs directly to `kb/<project>/logs/YYYY-MM-DD-<slug>.md`, and managing the idea-to-action lifecycle.
+- **Idea vs. Action split (CONVENTIONS §9).** Formalizes the distinction between "unaactioned ideas" (stored as `wiki/topics/idea-<slug>.md`) and "actions taken" (stored in `logs/`). This enables lifecycle queries like "list ideas never acted upon."
+- **State Snapshots (Rule 12).** New global rule in `agents.md` and `CONVENTIONS.md`: when modifying a configuration, script, or critical text, the log entry must capture an "Old State" snapshot to provide immediate diff-less history.
+- **Backlinking / Topic (MOC) Architecture.** Every log and idea note must link back to a Parent Topic (Map of Content). Stub topics are created automatically if no match exists, ensuring the graph stays connected during autonomous work.
+- **VERSION → 0.130.**
 
 ## V0.129 — SWOT review implementation: staging-only raw-file lifecycle (I2), truthful docs (I1), lifecycle tests (I5)
 Implements the highest-priority, no-decision-required items of the 2026-11-23 SWOT implementation readiness plan (see `docs/swot-analysis.md`). I3 (autonomy containment) and I4 (model evaluation) remain proposed — each needs an owner decision (harness/deployment target; live-model opt-in) before coding.
