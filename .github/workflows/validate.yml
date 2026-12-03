@@ -188,6 +188,19 @@ jobs:
           # hard-coding a version that has since drifted from VERSION.
           bash scripts/check-doc-versions.sh
 
+      - name: CHANGELOG structural guard (fails on duplicate/malformed entries)
+        run: |
+          # The V0.122 entry was re-prepended on 8 consecutive commits, leaving
+          # 16 identical placeholder blocks above the '# KBS Changelog' H1.
+          # check-doc-versions.sh skips CHANGELOG.md, so nothing caught it.
+          bash scripts/check-changelog.sh
+
+      - name: CHANGELOG guard behavioural tests (both directions)
+        run: |
+          # Reproduces the incident as a fixture and asserts valid history
+          # (incl. two releases sharing a version number) still passes.
+          bash tests/test-changelog-guard.sh
+
       - name: SYSTEM.md owns activity levels (fails on missing)
         run: |
           set -e
