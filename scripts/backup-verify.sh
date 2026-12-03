@@ -35,6 +35,7 @@
 # Env:
 #   KBS_VERIFY_KBS   repo holding curated knowledge   (default: $HOME/kbs)
 #   KBS_VERIFY_RAW   repo holding kbs-raw + packs    (default: $HOME/.cache/kbs-raw)
+#   KBS_VERIFY_SYSTEM repo holding system source     (default: $HOME/AIC/kbs)
 #   KBS_VERIFY_LOG   log file      (default: $KBS/backup.log)
 #   KBS_VERIFY_STATE state dir     (default: $HOME/.local/state/kbs-backup)
 
@@ -67,6 +68,7 @@ fi
 
 KBS_REPO="${KBS_VERIFY_KBS:-$HOME/kbs}"
 RAW_REPO="${KBS_VERIFY_RAW:-$HOME/.cache/kbs-raw}"
+SYSTEM_REPO="${KBS_VERIFY_SYSTEM:-$HOME/AIC/kbs}"
 LOG="${KBS_VERIFY_LOG:-$KBS_REPO/backup.log}"
 STATE_DIR="${KBS_VERIFY_STATE:-$HOME/.local/state/kbs-backup}"
 mkdir -p "$STATE_DIR" 2>/dev/null || true
@@ -85,15 +87,23 @@ remote_ref() {
     git -C "$1" ls-remote "$2" "$3" 2>/dev/null | cut -f1
 }
 
-# pick_remote <dir> — first configured remote that is the backup target. The
-# curated repo pushes to the offsite remote (falling back to `origin`); the raw repo uses
-# `origin`. Preferring the offsite remote keeps the assertion pointed at the offsite copy.
+# pick_remote <dir> — first configured remote that is the backup target.
+# Preferring the offsite remote keeps the assertion pointed at the durability
+# copy rather than the external mirror.
+#
+# REMOTE-NAME DRIFT (regression, 2026-12-04): this used to probe only
+# KBS_OFFSITE_REMOTE, whose default is `offsite` — but no repo here has a remote
+# by that name (the offsite remote is called `gitea`). It therefore fell through
+# to `origin` and silently asserted against the PUBLIC GitHub mirror while calling
+# it the offsite copy. Same class of bug as the 2026-10-19 silent backup failure.
+# Now it probes the configured name, then the known names, before origin.
 pick_remote() {
-    local dir="$1"
-    local offsite="${KBS_OFFSITE_REMOTE:-offsite}"
-    if git -C "$dir" remote get-url "$offsite" >/dev/null 2>&1; then
-        echo "$offsite"; return
-    fi
+    local dir="$1" r
+    for r in "${KBS_OFFSITE_REMOTE:-offsite}" gitea; do
+        if git -C "$dir" remote get-url "$r" >/dev/null 2>&1; then
+            echo "$r"; return
+        fi
+    done
     echo "origin"
 }
 
@@ -142,8 +152,9 @@ assert_one() {
 
 # --- assert mode ---------------------------------------------------------------
 if [ "$MODE" = "assert" ]; then
-    assert_one "$KBS_REPO" "kbs-data"  || FAIL=1
-    assert_one "$RAW_REPO" "kbs-raw"   || FAIL=1
+    assert_one "$KBS_REPO" "kbs-data"    || FAIL=1
+    assert_one "$RAW_REPO" "kbs-raw"     || FAIL=1
+    assert_one "$SYSTEM_REPO" "kbs-system" || FAIL=1
     if [ "$FAIL" -eq 1 ]; then
         echo "ERR backup-verify: post-push assertion FAILED — offsite copy is behind or unreachable" >&2
         exit 1
@@ -164,11 +175,12 @@ clone_repo() {
     local src="$1" dst="$2" label="$3"
     local remote
     # Clone from the OFFSITE remote the backup pushes to, not from the external
-    # mirror. For kbs-data that is `gitea`; `origin` (GitHub over HTTPS) needs
-    # interactive credentials and is not the durability target. The recovery
-    # question is "can the offsite copy rebuild the state?", so drill that one.
-    remote="$(git -C "$src" remote get-url "${KBS_OFFSITE_REMOTE:-offsite}" 2>/dev/null)"
-    [ -n "$remote" ] || remote="$(git -C "$src" remote get-url origin 2>/dev/null)"
+    # mirror. The recovery question is "can the offsite copy rebuild the state?",
+    # so drill that one. Resolve it via pick_remote() — probing a hard-coded
+    # remote name here was the same remote-name-drift bug fixed above: it fell
+    # through to `origin` (GitHub over HTTPS, which needs interactive creds and
+    # is not the durability target), so the drill cloned the wrong copy.
+    remote="$(git -C "$src" remote get-url "$(pick_remote "$src")" 2>/dev/null)"
     if [ -z "$remote" ]; then
         log "drill | $label | FAIL: no remote URL configured in $src"
         say "FAIL  $label — no remote configured"
@@ -266,6 +278,27 @@ else
     DRILL_FAIL=1
 fi
 
+# kbs-system holds scripts/, templates/ and docs/ — the tooling a recovery needs
+# to rebuild an instance. Opt-in, mirroring kbs-raw: a drill run from the test
+# suite must not silently clone the developer's real repo.
+if [ -z "${KBS_VERIFY_SYSTEM:-}" ]; then
+    log "drill | kbs-system | SKIP: KBS_VERIFY_SYSTEM not set (system repo not configured)"
+    say "SKIP  kbs-system — KBS_VERIFY_SYSTEM not set (optional)"
+elif [ ! -d "$SYSTEM_REPO/.git" ]; then
+    log "drill | kbs-system | SKIP: no git repo at $SYSTEM_REPO"
+    say "SKIP  kbs-system — no repo at $SYSTEM_REPO"
+elif clone_repo "$SYSTEM_REPO" "$WORK/kbs-system" "kbs-system"; then
+    expect_nonempty "$WORK/kbs-system" "scripts"  "kbs-system" || DRILL_FAIL=1
+    expect_nonempty "$WORK/kbs-system" "templates" "kbs-system" || DRILL_FAIL=1
+    if [ ! -s "$WORK/kbs-system/VERSION" ]; then
+        log "drill | kbs-system | FAIL: VERSION missing or empty"
+        say "FAIL  kbs-system — VERSION missing/empty"
+        DRILL_FAIL=1
+    fi
+else
+    DRILL_FAIL=1
+fi
+
 if [ "$DRILL_FAIL" -eq 1 ]; then
     log "drill | FAILED — recovery path has a gap (kept=$KEEP, work=$WORK)"
     echo "ERR backup-verify: recovery drill FAILED — a fresh clone cannot reconstruct the working state" >&2
@@ -274,7 +307,7 @@ if [ "$DRILL_FAIL" -eq 1 ]; then
 fi
 
 date +%s > "$STATE_DIR/verify-drill.last"
-log "drill | PASSED — fresh clone reconstructs kbs-data + kbs-raw"
+log "drill | PASSED — fresh clone reconstructs kbs-data + kbs-raw + kbs-system"
 say "OK    recovery drill passed"
 [ "$KEEP" -eq 1 ] && echo "    clones kept at $WORK"
 exit 0
